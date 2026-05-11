@@ -22,11 +22,11 @@ export class Overlay {
     this.svg = svg;
 
     this.pathEl = elt("path", {
-      fill: "none",
-      stroke: "#ffffff",
       "stroke-width": "1.5",
       "vector-effect": "non-scaling-stroke",
     });
+    this.pathEl.style.fill = "none";
+    this.pathEl.style.stroke = "var(--pt-path-stroke, #ffffff)";
     this.pathEl.style.pointerEvents = "none";
     svg.appendChild(this.pathEl);
 
@@ -43,12 +43,12 @@ export class Overlay {
     svg.appendChild(this.modeMarker);
 
     this.closeHint = elt("circle", {
-      fill: "none",
-      stroke: "#ffffff",
       "stroke-width": "1",
       "vector-effect": "non-scaling-stroke",
       r: "0",
     });
+    this.closeHint.style.fill = "none";
+    this.closeHint.style.stroke = "var(--pt-close-hint, #ffffff)";
     this.closeHint.style.pointerEvents = "none";
     this.closeHint.style.display = "none";
     svg.appendChild(this.closeHint);
@@ -73,17 +73,16 @@ export class Overlay {
 
     clear(this.anchorsG);
     for (const p of model.points) {
-      this.anchorsG.appendChild(
-        elt("circle", {
-          cx: p.x,
-          cy: p.y,
-          r: anchorR,
-          fill: "#ffffff",
-          stroke: "#222",
-          "stroke-width": "1",
-          "vector-effect": "non-scaling-stroke",
-        }),
-      );
+      const c = elt("circle", {
+        cx: p.x,
+        cy: p.y,
+        r: anchorR,
+        "stroke-width": "1",
+        "vector-effect": "non-scaling-stroke",
+      });
+      c.style.fill = "var(--pt-anchor-fill, #ffffff)";
+      c.style.stroke = "var(--pt-anchor-stroke, #222)";
+      this.anchorsG.appendChild(c);
     }
 
     clear(this.handlesG);
@@ -113,29 +112,27 @@ export class Overlay {
       const r = 7 / scale;
       const cx = cursor.x + offset;
       const cy = cursor.y - offset;
-      this.modeMarker.appendChild(
-        elt("circle", {
-          cx,
-          cy,
-          r,
-          fill: "#0c0c0c",
-          stroke: "#fff",
-          "stroke-width": "1",
-          "vector-effect": "non-scaling-stroke",
-        }),
-      );
+      const ring = elt("circle", {
+        cx,
+        cy,
+        r,
+        "stroke-width": "1",
+        "vector-effect": "non-scaling-stroke",
+      });
+      ring.style.fill = "var(--pt-mode-bg, #0c0c0c)";
+      ring.style.stroke = "var(--pt-mode-fg, #ffffff)";
+      this.modeMarker.appendChild(ring);
       const symbol = mode === "add-point" ? "+" : "−";
       const text = elt("text", {
         x: cx,
         y: cy,
         "text-anchor": "middle",
         "dominant-baseline": "central",
-        fill: "#fff",
-        "font-family":
-          "ui-monospace, JetBrains Mono, Menlo, monospace",
+        "font-family": "ui-monospace, JetBrains Mono, Menlo, monospace",
         "font-size": 11 / scale,
         "font-weight": "700",
       });
+      text.style.fill = "var(--pt-mode-fg, #ffffff)";
       text.textContent = symbol;
       this.modeMarker.appendChild(text);
     }
@@ -161,25 +158,27 @@ function clear(el) {
 }
 
 function handleCircle(p, r) {
-  return elt("circle", {
+  const c = elt("circle", {
     cx: p.x,
     cy: p.y,
     r,
-    fill: "#0c0c0c",
-    stroke: "#bbb",
     "stroke-width": "1",
     "vector-effect": "non-scaling-stroke",
   });
+  c.style.fill = "var(--pt-handle-fill, #0c0c0c)";
+  c.style.stroke = "var(--pt-handle-stroke, #bbb)";
+  return c;
 }
 
 function handleLine(anchor, h) {
-  return elt("line", {
+  const l = elt("line", {
     x1: anchor.x,
     y1: anchor.y,
     x2: h.x,
     y2: h.y,
-    stroke: "#888",
     "stroke-width": "1",
     "vector-effect": "non-scaling-stroke",
   });
+  l.style.stroke = "var(--pt-handle-line, #888)";
+  return l;
 }

@@ -947,12 +947,13 @@
 
         <h2>Round-tripping</h2>
         <p>
-          The pen tool accepts a points array or a <code>d</code> string as
-          input for editing existing paths. Draw a path, get the data, save it,
-          load it back later for editing. The structured points array is the
-          preferred input format since it preserves the smooth/corner state of
-          each point — information that's lost in the <code>d</code> string
-          (where you'd have to infer it from handle symmetry).
+          The pen tool's <code>load()</code> method accepts a points array (or
+          a <code>{points, closed}</code> snapshot) for editing existing
+          paths. Draw a path, get the data via the <code>path</code> event or
+          <code>pen.snapshot()</code>, save it, load it back later. The
+          structured points array is canonical — it preserves the
+          smooth/corner state of each point, which would have to be inferred
+          from handle symmetry if you parsed a <code>d</code> string.
         </p>
       </div>
 
@@ -1028,10 +1029,13 @@ pen.<span class="prop">on</span>(<span class="string">'cancel'</span>, () => {
             <th>Description</th>
           </tr>
           <tr>
-            <td><code>pen.load(points)</code></td>
+            <td><code>pen.load(input)</code></td>
             <td>
-              Load an existing path for editing. Accepts a points array or a
-              <code>d</code> string.
+              Load an existing path for editing. Accepts a points array
+              (<code>[{x, y, handleIn, handleOut}, ...]</code>) or a snapshot
+              object (<code>{points, closed}</code>). Transitions to editing
+              mode. <code>d</code>-string parsing is not in v1 — the points
+              array is the canonical input format.
             </td>
           </tr>
           <tr>

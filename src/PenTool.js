@@ -73,10 +73,42 @@ export class PenTool {
 
   clear() {
     this.model.clear();
-    this.mode = "drawing";
     this.dragState = null;
     this.closeHinted = false;
-    this._render();
+    this._setMode("drawing");
+  }
+
+  load(input) {
+    let points;
+    let closed = false;
+    if (Array.isArray(input)) {
+      points = input;
+    } else if (input && Array.isArray(input.points)) {
+      points = input.points;
+      closed = !!input.closed;
+    } else {
+      throw new Error(
+        "PenTool.load: expected an array of points or { points, closed }",
+      );
+    }
+
+    this.model.clear();
+    for (const p of points) {
+      this.model.add({
+        x: p.x,
+        y: p.y,
+        handleIn: p.handleIn ?? null,
+        handleOut: p.handleOut ?? null,
+      });
+    }
+    this.model.closed = closed && this.model.length >= 3;
+    this.dragState = null;
+    this.closeHinted = false;
+    this._setMode(this.model.isEmpty ? "drawing" : "editing");
+  }
+
+  snapshot() {
+    return this.model.snapshot();
   }
 
   destroy() {
