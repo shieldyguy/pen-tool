@@ -61,9 +61,10 @@ export class Overlay {
     this.svg.setAttribute("viewBox", `0 0 ${viewBox[0]} ${viewBox[1]}`);
   }
 
-  render({ model, previewTo, closeHinted, scale, mode, cursor }) {
-    const anchorR = 4 / scale;
-    const handleR = 3 / scale;
+  render({ model, previewTo, closeHinted, scale, mode, cursor, hovered }) {
+    const anchorR = 3 / scale;
+    const handleR = 2.5 / scale;
+    const hoverScale = 1.5;
 
     if (model.isEmpty) {
       this.pathEl.removeAttribute("d");
@@ -72,28 +73,44 @@ export class Overlay {
     }
 
     clear(this.anchorsG);
-    for (const p of model.points) {
+    for (let i = 0; i < model.points.length; i++) {
+      const p = model.points[i];
+      const isHovered =
+        hovered && hovered.kind === "anchor" && hovered.index === i;
       const c = elt("circle", {
         cx: p.x,
         cy: p.y,
-        r: anchorR,
-        "stroke-width": "1",
+        r: isHovered ? anchorR * hoverScale : anchorR,
+        "stroke-width": isHovered ? "2" : "1",
         "vector-effect": "non-scaling-stroke",
       });
       c.style.fill = "var(--pt-anchor-fill, #ffffff)";
-      c.style.stroke = "var(--pt-anchor-stroke, #222)";
+      c.style.stroke = isHovered
+        ? "var(--pt-hover-color, var(--pt-anchor-stroke, #222))"
+        : "var(--pt-anchor-stroke, #222)";
       this.anchorsG.appendChild(c);
     }
 
     clear(this.handlesG);
-    for (const p of model.points) {
+    for (let i = 0; i < model.points.length; i++) {
+      const p = model.points[i];
       if (p.handleIn) {
         this.handlesG.appendChild(handleLine(p, p.handleIn));
-        this.handlesG.appendChild(handleCircle(p.handleIn, handleR));
+        const isHovered =
+          hovered &&
+          hovered.kind === "handle" &&
+          hovered.index === i &&
+          hovered.side === "in";
+        this.handlesG.appendChild(handleCircle(p.handleIn, handleR, hoverScale, isHovered));
       }
       if (p.handleOut) {
         this.handlesG.appendChild(handleLine(p, p.handleOut));
-        this.handlesG.appendChild(handleCircle(p.handleOut, handleR));
+        const isHovered =
+          hovered &&
+          hovered.kind === "handle" &&
+          hovered.index === i &&
+          hovered.side === "out";
+        this.handlesG.appendChild(handleCircle(p.handleOut, handleR, hoverScale, isHovered));
       }
     }
 
@@ -157,15 +174,17 @@ function clear(el) {
   while (el.firstChild) el.removeChild(el.firstChild);
 }
 
-function handleCircle(p, r) {
+function handleCircle(p, r, hoverScale = 1, hovered = false) {
   const c = elt("circle", {
     cx: p.x,
     cy: p.y,
-    r,
+    r: hovered ? r * hoverScale : r,
     "stroke-width": "1",
     "vector-effect": "non-scaling-stroke",
   });
-  c.style.fill = "var(--pt-handle-fill, #0c0c0c)";
+  c.style.fill = hovered
+    ? "var(--pt-hover-color, var(--pt-handle-stroke, #bbb))"
+    : "var(--pt-handle-fill, #0c0c0c)";
   c.style.stroke = "var(--pt-handle-stroke, #bbb)";
   return c;
 }

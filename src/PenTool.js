@@ -7,6 +7,7 @@ const HANDLE_HIT_PX = 7;
 const SEGMENT_HIT_PX = 8;
 const CLOSE_ZONE_PX = 10;
 const DRAG_THRESHOLD_PX = 6;
+const DOUBLE_ANCHOR_PX = 5;
 
 const MODE_PASSTHROUGH_KEYS = new Set([
   "Shift",
@@ -42,6 +43,7 @@ export class PenTool {
     this.dragState = null;
     this.cursor = null;
     this.closeHinted = false;
+    this.hovered = null;
 
     this._onPointerDown = this._onPointerDown.bind(this);
     this._onPointerMove = this._onPointerMove.bind(this);
@@ -277,8 +279,11 @@ export class PenTool {
       }
     }
 
-    // 3. Existing anchor → no-op (prevent doubled anchors)
-    if (Hit.nearAnchor(p, this.model.points, anchorThreshold) >= 0) {
+    // 3. Existing anchor → no-op (prevent doubled anchors).
+    // Uses a tighter threshold than ANCHOR_HIT_PX so users can place
+    // close-but-not-on-top anchors. Editing-mode hit-tests still use
+    // the generous threshold for easy grabbing.
+    if (Hit.nearAnchor(p, this.model.points, DOUBLE_ANCHOR_PX / scale) >= 0) {
       return;
     }
 
@@ -350,16 +355,72 @@ export class PenTool {
         }
         this._emitUpdate();
       }
-    } else if (this.mode === "drawing" && !this.model.closed) {
-      this.closeHinted = Hit.inCloseZone(
-        p,
-        this.model.first,
-        CLOSE_ZONE_PX / scale,
-        this.model.length,
-      );
+
+      // Keep hover indicator on the item being dragged
+      const s = this.dragState;
+      if (s.kind === "new-anchor" || s.kind === "edit-anchor") {
+        this.hovered = { kind: "anchor", index: s.anchorIndex };
+      } else if (s.kind === "edit-handle") {
+        this.hovered = { kind: "handle", index: s.anchorIndex, side: s.side };
+      } else if (s.kind === "cusp-handle") {
+        this.hovered = { kind: "handle", index: s.anchorIndex, side: "out" };
+      } else {
+        this.hovered = null;
+      }
+    } else {
+      // Not dragging — compute hover state and close-hint
+      this.hovered = this._computeHover(p, scale, e.altKey);
+
+      if (this.mode === "drawing" && !this.model.closed) {
+        this.closeHinted = Hit.inCloseZone(
+          p,
+          this.model.first,
+          CLOSE_ZONE_PX / scale,
+          this.model.length,
+        );
+      } else {
+        this.closeHinted = false;
+      }
     }
 
     this._render();
+  }
+
+  _computeHover(p, scale, altKey) {
+    const anchorThreshold = ANCHOR_HIT_PX / scale;
+    const handleThreshold = HANDLE_HIT_PX / scale;
+
+    if (this.mode === "editing") {
+      const aIdx = Hit.nearAnchor(p, this.model.points, anchorThreshold);
+      const hHit = Hit.nearHandle(p, this.model.points, handleThreshold);
+      if (aIdx >= 0 && hHit) {
+        const aDist = Hit.dist(p, this.model.points[aIdx]);
+        const a = this.model.points[hHit.anchorIndex];
+        const hPoint = hHit.side === "in" ? a.handleIn : a.handleOut;
+        const hDist = Hit.dist(p, hPoint);
+        return aDist <= hDist
+          ? { kind: "anchor", index: aIdx }
+          : { kind: "handle", index: hHit.anchorIndex, side: hHit.side };
+      }
+      if (aIdx >= 0) return { kind: "anchor", index: aIdx };
+      if (hHit) return { kind: "handle", index: hHit.anchorIndex, side: hHit.side };
+      return null;
+    }
+
+    if (this.mode === "remove-point") {
+      const aIdx = Hit.nearAnchor(p, this.model.points, anchorThreshold);
+      return aIdx >= 0 ? { kind: "anchor", index: aIdx } : null;
+    }
+
+    if (this.mode === "drawing" && !this.model.closed) {
+      if (altKey && this.model.last?.handleOut) {
+        if (Hit.dist(p, this.model.last.handleOut) <= handleThreshold) {
+          return { kind: "handle", index: this.model.length - 1, side: "out" };
+        }
+      }
+    }
+
+    return null;
   }
 
   _onPointerUp(e) {
@@ -476,6 +537,7 @@ export class PenTool {
       scale: this._scale(),
       mode: this.mode,
       cursor: this.cursor,
+      hovered: this.hovered,
     });
   }
 }

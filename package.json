@@ -1,6 +1,6 @@
 {
   "name": "@lunchfirm/pentool",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
