@@ -1,0 +1,360 @@
+import { PathModel } from "./PathModel.js";
+import { Overlay } from "./Overlay.js";
+import * as Hit from "./HitTest.js";
+
+const ANCHOR_HIT_PX = 8;
+const HANDLE_HIT_PX = 7;
+const CLOSE_ZONE_PX = 10;
+const DRAG_THRESHOLD_PX = 6;
+
+export class PenTool {
+  constructor(element, options = {}) {
+    if (!element) throw new Error("PenTool: element is required");
+
+    const cs = getComputedStyle(element);
+    if (cs.position === "static") {
+      console.warn(
+        "PenTool: target element should have position: relative or absolute. Overlay positioning will be off otherwise.",
+      );
+    }
+
+    this.element = element;
+    this.options = options;
+    this.viewBox = options.viewBox ?? this._pixelViewBox();
+
+    this.model = new PathModel();
+    this.overlay = new Overlay(element, this.viewBox);
+    this.listeners = new Map();
+
+    this.mode = "drawing";
+    this.dragState = null;
+    this.cursor = null;
+    this.closeHinted = false;
+
+    this._onPointerDown = this._onPointerDown.bind(this);
+    this._onPointerMove = this._onPointerMove.bind(this);
+    this._onPointerUp = this._onPointerUp.bind(this);
+    this._onKeyDown = this._onKeyDown.bind(this);
+    this._onResize = this._onResize.bind(this);
+
+    this.overlay.svg.addEventListener("pointerdown", this._onPointerDown);
+    window.addEventListener("pointermove", this._onPointerMove);
+    window.addEventListener("pointerup", this._onPointerUp);
+    window.addEventListener("keydown", this._onKeyDown);
+
+    this.resizeObserver = new ResizeObserver(this._onResize);
+    this.resizeObserver.observe(element);
+
+    this._render();
+  }
+
+  on(event, fn) {
+    if (!this.listeners.has(event)) this.listeners.set(event, new Set());
+    this.listeners.get(event).add(fn);
+    return this;
+  }
+
+  off(event, fn) {
+    this.listeners.get(event)?.delete(fn);
+    return this;
+  }
+
+  clear() {
+    this.model.clear();
+    this.mode = "drawing";
+    this.dragState = null;
+    this.closeHinted = false;
+    this._render();
+  }
+
+  destroy() {
+    this.overlay.svg.removeEventListener("pointerdown", this._onPointerDown);
+    window.removeEventListener("pointermove", this._onPointerMove);
+    window.removeEventListener("pointerup", this._onPointerUp);
+    window.removeEventListener("keydown", this._onKeyDown);
+    this.resizeObserver.disconnect();
+    this.overlay.destroy();
+    this.listeners.clear();
+  }
+
+  _emit(event, payload) {
+    this.listeners.get(event)?.forEach((fn) => fn(payload));
+  }
+
+  _emitUpdate() {
+    if (this.listeners.get("update")?.size) {
+      this._emit("update", this.model.snapshot());
+    }
+  }
+
+  _pixelViewBox() {
+    const r = this.element.getBoundingClientRect();
+    return [r.width || 1, r.height || 1];
+  }
+
+  _scale() {
+    const r = this.element.getBoundingClientRect();
+    return (r.width || 1) / this.viewBox[0];
+  }
+
+  _toViewBox(clientX, clientY) {
+    const r = this.element.getBoundingClientRect();
+    return {
+      x: ((clientX - r.left) / (r.width || 1)) * this.viewBox[0],
+      y: ((clientY - r.top) / (r.height || 1)) * this.viewBox[1],
+    };
+  }
+
+  _onResize() {
+    if (!this.options.viewBox) {
+      this.viewBox = this._pixelViewBox();
+      this.overlay.setViewBox(this.viewBox);
+    }
+    this._render();
+  }
+
+  _onPointerDown(e) {
+    if (e.button !== 0) return;
+
+    e.preventDefault();
+    const p = this._toViewBox(e.clientX, e.clientY);
+    const scale = this._scale();
+    const anchorThreshold = ANCHOR_HIT_PX / scale;
+    const handleThreshold = HANDLE_HIT_PX / scale;
+    const closeThreshold = CLOSE_ZONE_PX / scale;
+
+    if (this.mode === "editing") {
+      // 1. Anchor → drag anchor (handles move with it)
+      const aIdx = Hit.nearAnchor(p, this.model.points, anchorThreshold);
+      if (aIdx >= 0) {
+        const a = this.model.points[aIdx];
+        this.dragState = {
+          kind: "edit-anchor",
+          pointerId: e.pointerId,
+          anchorIndex: aIdx,
+          start: p,
+          moved: false,
+          orig: {
+            x: a.x,
+            y: a.y,
+            handleIn: a.handleIn ? { ...a.handleIn } : null,
+            handleOut: a.handleOut ? { ...a.handleOut } : null,
+          },
+        };
+        return;
+      }
+
+      // 2. Handle → drag handle (mirrors on smooth points unless Alt held)
+      const hit = Hit.nearHandle(p, this.model.points, handleThreshold);
+      if (hit) {
+        const a = this.model.points[hit.anchorIndex];
+        this.dragState = {
+          kind: "edit-handle",
+          pointerId: e.pointerId,
+          anchorIndex: hit.anchorIndex,
+          side: hit.side,
+          wasSmooth: Hit.isSmoothPoint(a),
+          start: p,
+          moved: false,
+        };
+        return;
+      }
+
+      return;
+    }
+
+    // 1. Close-zone (drag-to-close starts here)
+    if (
+      Hit.inCloseZone(p, this.model.first, closeThreshold, this.model.length)
+    ) {
+      this.dragState = {
+        kind: "closing",
+        pointerId: e.pointerId,
+        start: p,
+        moved: false,
+      };
+      return;
+    }
+
+    // 2. Alt + last anchor's outgoing handle (cusp gesture)
+    if (e.altKey && this.model.last?.handleOut) {
+      if (Hit.dist(p, this.model.last.handleOut) <= anchorThreshold) {
+        this.dragState = {
+          kind: "cusp-handle",
+          pointerId: e.pointerId,
+          anchorIndex: this.model.length - 1,
+          frozenHandleIn: this.model.last.handleIn
+            ? { ...this.model.last.handleIn }
+            : null,
+          start: p,
+          moved: false,
+        };
+        return;
+      }
+    }
+
+    // 3. Existing anchor → no-op (prevent doubled anchors)
+    if (Hit.nearAnchor(p, this.model.points, anchorThreshold) >= 0) {
+      return;
+    }
+
+    // 4. Empty space → place new anchor, begin drag for handles
+    const idx = this.model.add({ x: p.x, y: p.y });
+    this.dragState = {
+      kind: "new-anchor",
+      pointerId: e.pointerId,
+      anchorIndex: idx,
+      start: p,
+      moved: false,
+    };
+    this._render();
+    this._emitUpdate();
+  }
+
+  _onPointerMove(e) {
+    const p = this._toViewBox(e.clientX, e.clientY);
+    this.cursor = p;
+    const scale = this._scale();
+
+    if (this.dragState && this.dragState.pointerId === e.pointerId) {
+      if (
+        !this.dragState.moved &&
+        Hit.dist(p, this.dragState.start) > DRAG_THRESHOLD_PX / scale
+      ) {
+        this.dragState.moved = true;
+      }
+
+      if (this.dragState.moved) {
+        const s = this.dragState;
+        if (s.kind === "new-anchor") {
+          this.model.setSymmetricHandles(s.anchorIndex, p);
+        } else if (s.kind === "closing") {
+          this.model.setSymmetricHandles(0, p);
+        } else if (s.kind === "cusp-handle") {
+          const a = this.model.points[s.anchorIndex];
+          a.handleOut = { x: p.x, y: p.y };
+          a.handleIn = s.frozenHandleIn
+            ? { x: s.frozenHandleIn.x, y: s.frozenHandleIn.y }
+            : null;
+        } else if (s.kind === "edit-anchor") {
+          const dx = p.x - s.start.x;
+          const dy = p.y - s.start.y;
+          const a = this.model.points[s.anchorIndex];
+          a.x = s.orig.x + dx;
+          a.y = s.orig.y + dy;
+          a.handleIn = s.orig.handleIn
+            ? { x: s.orig.handleIn.x + dx, y: s.orig.handleIn.y + dy }
+            : null;
+          a.handleOut = s.orig.handleOut
+            ? { x: s.orig.handleOut.x + dx, y: s.orig.handleOut.y + dy }
+            : null;
+        } else if (s.kind === "edit-handle") {
+          const a = this.model.points[s.anchorIndex];
+          const nh = { x: p.x, y: p.y };
+          const mirror = s.wasSmooth && !e.altKey;
+          if (s.side === "in") {
+            a.handleIn = nh;
+            if (mirror && a.handleOut) {
+              a.handleOut = { x: 2 * a.x - nh.x, y: 2 * a.y - nh.y };
+            }
+          } else {
+            a.handleOut = nh;
+            if (mirror && a.handleIn) {
+              a.handleIn = { x: 2 * a.x - nh.x, y: 2 * a.y - nh.y };
+            }
+          }
+        }
+        this._emitUpdate();
+      }
+    } else if (this.mode === "drawing" && !this.model.closed) {
+      this.closeHinted = Hit.inCloseZone(
+        p,
+        this.model.first,
+        CLOSE_ZONE_PX / scale,
+        this.model.length,
+      );
+    }
+
+    this._render();
+  }
+
+  _onPointerUp(e) {
+    if (!this.dragState || this.dragState.pointerId !== e.pointerId) return;
+    const s = this.dragState;
+    this.dragState = null;
+
+    if (s.kind === "closing") {
+      this.model.close();
+      this.mode = "editing";
+      this.closeHinted = false;
+      this._render();
+      this._emit("path", this.model.snapshot());
+      return;
+    }
+
+    if (this.mode === "editing" && s.moved) {
+      this._emit("path", this.model.snapshot());
+    }
+
+    this._render();
+  }
+
+  _onKeyDown(e) {
+    if (e.key === "Escape") {
+      if (!this.model.isEmpty && !this.model.closed) {
+        this.model.clear();
+        this.mode = "drawing";
+        this.dragState = null;
+        this.closeHinted = false;
+        this._render();
+        this._emit("cancel");
+      }
+      return;
+    }
+
+    if (e.key === "Backspace" || e.key === "Delete") {
+      if (
+        this.mode === "drawing" &&
+        !this.model.closed &&
+        !this.model.isEmpty
+      ) {
+        e.preventDefault();
+        this.model.removeLast();
+        this._render();
+        this._emitUpdate();
+      }
+      return;
+    }
+
+    if (e.key === "Enter") {
+      if (
+        this.mode === "drawing" &&
+        !this.model.closed &&
+        this.model.length >= 2
+      ) {
+        this.mode = "editing";
+        this.closeHinted = false;
+        this._render();
+        this._emit("path", this.model.snapshot());
+      }
+    }
+  }
+
+  _render() {
+    const previewTo =
+      this.mode === "drawing" &&
+      !this.model.closed &&
+      !this.dragState &&
+      this.cursor &&
+      this.model.length > 0
+        ? this.cursor
+        : null;
+
+    this.overlay.render({
+      model: this.model,
+      previewTo,
+      closeHinted: this.closeHinted,
+      scale: this._scale(),
+    });
+  }
+}

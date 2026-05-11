@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PenTool.js — Basic Example</title>
+    <style>
+      :root {
+        --bg: #0c0c0c;
+        --surface: #161616;
+        --border: #2a2a2a;
+        --text: #d4d4d4;
+        --text-dim: #777;
+        --text-bright: #f0f0f0;
+      }
+
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+
+      body {
+        font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        padding: 40px;
+        min-height: 100vh;
+      }
+
+      h1 {
+        font-size: 16px;
+        font-weight: 600;
+        margin: 0 0 4px;
+        color: var(--text-bright);
+        font-family: ui-monospace, "JetBrains Mono", monospace;
+      }
+
+      .hint {
+        font-size: 13px;
+        color: var(--text-dim);
+        margin-bottom: 24px;
+      }
+
+      .hint code {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        padding: 1px 6px;
+        border-radius: 3px;
+        font-size: 12px;
+      }
+
+      .stage {
+        position: relative;
+        width: 720px;
+        max-width: 100%;
+        aspect-ratio: 4 / 3;
+        background:
+          repeating-linear-gradient(0deg, #161616 0 1px, transparent 1px 40px),
+          repeating-linear-gradient(90deg, #161616 0 1px, transparent 1px 40px),
+          #111;
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        overflow: hidden;
+      }
+
+      .controls {
+        margin-top: 16px;
+        display: flex;
+        gap: 8px;
+      }
+
+      button {
+        font-family: ui-monospace, "JetBrains Mono", monospace;
+        font-size: 12px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        color: var(--text);
+        padding: 6px 12px;
+        border-radius: 3px;
+        cursor: pointer;
+      }
+
+      button:hover { color: var(--text-bright); border-color: #444; }
+
+      .output {
+        margin-top: 24px;
+        max-width: 720px;
+      }
+
+      .output-label {
+        font-family: ui-monospace, "JetBrains Mono", monospace;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 1.5px;
+        color: var(--text-dim);
+        margin-bottom: 6px;
+      }
+
+      pre {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 12px 16px;
+        font-family: ui-monospace, "JetBrains Mono", monospace;
+        font-size: 12px;
+        color: var(--text-bright);
+        overflow-x: auto;
+        white-space: pre-wrap;
+        word-break: break-all;
+        min-height: 1.5em;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>PenTool.js — basic example</h1>
+    <p class="hint">
+      Click to place anchors. Click + drag for curves. Click first anchor to
+      close. <code>Esc</code> cancel · <code>⌫</code> remove last ·
+      <code>Enter</code> finish open · <code>Alt</code> + drag last handle =
+      cusp.
+    </p>
+
+    <div class="stage" id="stage"></div>
+
+    <div class="controls">
+      <button id="clear">Clear</button>
+    </div>
+
+    <div class="output">
+      <div class="output-label">path.d</div>
+      <pre id="out-d">—</pre>
+      <div class="output-label">path.points</div>
+      <pre id="out-points">—</pre>
+    </div>
+
+    <script type="module">
+      import { PenTool } from "../src/PenTool.js";
+
+      const stage = document.getElementById("stage");
+      const outD = document.getElementById("out-d");
+      const outPoints = document.getElementById("out-points");
+
+      const pen = new PenTool(stage, { viewBox: [800, 600] });
+
+      function render(path) {
+        outD.textContent = path.d || "—";
+        outPoints.textContent = path.points.length
+          ? JSON.stringify(path.points, null, 2)
+          : "—";
+      }
+
+      pen.on("update", render);
+      pen.on("path", (path) => {
+        render(path);
+        console.log("path complete:", path);
+      });
+      pen.on("cancel", () => {
+        outD.textContent = "—";
+        outPoints.textContent = "—";
+      });
+
+      document.getElementById("clear").addEventListener("click", () => {
+        pen.clear();
+        outD.textContent = "—";
+        outPoints.textContent = "—";
+      });
+    </script>
+  </body>
+</html>

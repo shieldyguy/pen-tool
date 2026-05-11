@@ -1,0 +1,1499 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PenTool.js — Project Specification</title>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap");
+
+      :root {
+        --bg: #0c0c0c;
+        --surface: #161616;
+        --surface-2: #1e1e1e;
+        --border: #2a2a2a;
+        --border-active: #444;
+        --text: #d4d4d4;
+        --text-dim: #777;
+        --text-bright: #f0f0f0;
+        --accent: #e8e8e8;
+        --code-bg: #1a1a1a;
+        --tag: #8b8b6a;
+        --link: #a0a0a0;
+        --nav-width: 240px;
+        --header-height: 56px;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      html {
+        font-size: 16px;
+        scroll-behavior: smooth;
+      }
+
+      body {
+        font-family: "Newsreader", Georgia, serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.7;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      /* ── Header ── */
+      header {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: var(--header-height);
+        background: var(--bg);
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        padding: 0 32px;
+        z-index: 100;
+        gap: 16px;
+      }
+
+      .header-title {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--text-bright);
+        letter-spacing: 0.5px;
+      }
+
+      .header-title span {
+        color: var(--text-dim);
+        font-weight: 400;
+      }
+
+      .header-version {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 11px;
+        color: var(--text-dim);
+        background: var(--surface);
+        padding: 2px 8px;
+        border-radius: 3px;
+        border: 1px solid var(--border);
+      }
+
+      /* ── Nav ── */
+      nav {
+        position: fixed;
+        top: var(--header-height);
+        left: 0;
+        width: var(--nav-width);
+        height: calc(100vh - var(--header-height));
+        background: var(--bg);
+        border-right: 1px solid var(--border);
+        overflow-y: auto;
+        padding: 24px 0;
+        z-index: 90;
+      }
+
+      nav::-webkit-scrollbar {
+        width: 0;
+      }
+
+      .nav-section-label {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 1.5px;
+        color: var(--text-dim);
+        padding: 16px 24px 8px;
+      }
+
+      .nav-section-label:first-child {
+        padding-top: 0;
+      }
+
+      .nav-link {
+        display: block;
+        padding: 6px 24px 6px 28px;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 12px;
+        color: var(--text-dim);
+        text-decoration: none;
+        cursor: pointer;
+        transition:
+          color 0.15s,
+          background 0.15s;
+        border-left: 2px solid transparent;
+      }
+
+      .nav-link:hover {
+        color: var(--text);
+        background: var(--surface);
+      }
+
+      .nav-link.active {
+        color: var(--text-bright);
+        border-left-color: var(--text-dim);
+        background: var(--surface);
+      }
+
+      /* ── Main ── */
+      main {
+        margin-left: var(--nav-width);
+        margin-top: var(--header-height);
+        min-height: calc(100vh - var(--header-height));
+      }
+
+      .page {
+        display: none;
+        max-width: 720px;
+        padding: 48px 48px 120px;
+      }
+
+      .page.active {
+        display: block;
+      }
+
+      /* ── Typography ── */
+      h1 {
+        font-family: "Newsreader", Georgia, serif;
+        font-size: 32px;
+        font-weight: 600;
+        color: var(--text-bright);
+        margin-bottom: 8px;
+        line-height: 1.2;
+      }
+
+      .page-subtitle {
+        font-size: 15px;
+        color: var(--text-dim);
+        margin-bottom: 40px;
+        font-style: italic;
+      }
+
+      h2 {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 13px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 1.2px;
+        color: var(--text-dim);
+        margin-top: 48px;
+        margin-bottom: 16px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      h2:first-of-type {
+        margin-top: 0;
+      }
+
+      h3 {
+        font-family: "Newsreader", Georgia, serif;
+        font-size: 20px;
+        font-weight: 600;
+        color: var(--text-bright);
+        margin-top: 32px;
+        margin-bottom: 12px;
+      }
+
+      p {
+        margin-bottom: 16px;
+      }
+
+      strong {
+        color: var(--text-bright);
+        font-weight: 600;
+      }
+
+      em {
+        font-style: italic;
+      }
+
+      /* ── Code ── */
+      code {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 13px;
+        background: var(--code-bg);
+        padding: 2px 6px;
+        border-radius: 3px;
+        border: 1px solid var(--border);
+        color: var(--accent);
+      }
+
+      pre {
+        background: var(--code-bg);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 20px 24px;
+        margin: 16px 0 24px;
+        overflow-x: auto;
+        line-height: 1.6;
+      }
+
+      pre code {
+        background: none;
+        border: none;
+        padding: 0;
+        font-size: 13px;
+        color: var(--text);
+      }
+
+      .comment {
+        color: var(--text-dim);
+      }
+      .keyword {
+        color: #9b8ea0;
+      }
+      .string {
+        color: #8b8b6a;
+      }
+      .prop {
+        color: #8ba08b;
+      }
+
+      /* ── Lists ── */
+      ul,
+      ol {
+        margin: 0 0 16px 0;
+        padding-left: 24px;
+      }
+
+      li {
+        margin-bottom: 8px;
+        padding-left: 4px;
+      }
+
+      li::marker {
+        color: var(--text-dim);
+      }
+
+      /* ── Tables ── */
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 16px 0 24px;
+        font-size: 14px;
+      }
+
+      th {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: var(--text-dim);
+        text-align: left;
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--border);
+        font-weight: 500;
+      }
+
+      td {
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+
+      td code {
+        font-size: 12px;
+      }
+
+      tr:last-child td {
+        border-bottom: none;
+      }
+
+      /* ── Callout boxes ── */
+      .callout {
+        background: var(--surface);
+        border-left: 3px solid var(--border-active);
+        padding: 16px 20px;
+        margin: 24px 0;
+        border-radius: 0 4px 4px 0;
+        font-size: 14px;
+      }
+
+      .callout.principle {
+        border-left-color: var(--tag);
+      }
+
+      .callout-label {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 1.5px;
+        color: var(--text-dim);
+        margin-bottom: 8px;
+      }
+
+      /* ── Tags ── */
+      .tag {
+        display: inline-block;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: var(--tag);
+        border: 1px solid var(--border);
+        padding: 2px 8px;
+        border-radius: 2px;
+        margin-right: 6px;
+        margin-bottom: 4px;
+      }
+
+      /* ── Divider ── */
+      hr {
+        border: none;
+        border-top: 1px solid var(--border);
+        margin: 40px 0;
+      }
+
+      /* ── Interaction diagram ── */
+      .interaction-row {
+        display: flex;
+        gap: 16px;
+        align-items: flex-start;
+        padding: 12px 0;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .interaction-row:last-child {
+        border-bottom: none;
+      }
+
+      .interaction-input {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 12px;
+        color: var(--accent);
+        min-width: 180px;
+        flex-shrink: 0;
+        padding-top: 2px;
+      }
+
+      .interaction-result {
+        font-size: 14px;
+        color: var(--text);
+      }
+
+      /* ── File tree ── */
+      .file-tree {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 13px;
+        line-height: 2;
+        color: var(--text-dim);
+        background: var(--code-bg);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 20px 24px;
+        margin: 16px 0 24px;
+      }
+
+      .file-tree .dir {
+        color: var(--accent);
+      }
+      .file-tree .file {
+        color: var(--text);
+      }
+      .file-tree .dim {
+        color: #555;
+      }
+
+      /* ── Cross-references ── */
+      .xref {
+        color: var(--link);
+        text-decoration: underline;
+        text-decoration-color: var(--border);
+        text-underline-offset: 3px;
+        cursor: pointer;
+        transition: color 0.15s;
+      }
+
+      .xref:hover {
+        color: var(--text-bright);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="header-title">
+        PenTool.js <span>— project specification</span>
+      </div>
+      <div class="header-version">v0.1 draft</div>
+    </header>
+
+    <nav id="nav"></nav>
+
+    <main id="main">
+      <!-- ════════════════════════════════════════ -->
+      <!-- OVERVIEW -->
+      <!-- ════════════════════════════════════════ -->
+      <div
+        class="page"
+        id="overview"
+        data-nav-section="Overview"
+        data-nav-label="Overview"
+      >
+        <h1>PenTool.js</h1>
+        <p class="page-subtitle">
+          A zero-dependency, embeddable SVG pen tool for the web.
+        </p>
+
+        <div class="callout principle">
+          <div class="callout-label">Core principle</div>
+          The pen tool is an <strong>input device</strong>. You mount it on an
+          element, the user draws paths, you get structured data out. It doesn't
+          own the output. It doesn't render anything permanent. It gives you
+          coordinates and you decide what to do with them.
+        </div>
+
+        <h2>What it is</h2>
+        <p>
+          A small, dependency-free JavaScript library that implements the
+          standard pen tool interaction — the one every designer already knows
+          from Adobe Illustrator — as a reusable, mountable component. Click to
+          place anchors, drag to pull out Bézier handles, close paths, edit
+          points. Works on any element. Emits standard SVG path data.
+        </p>
+
+        <h2>What it isn't</h2>
+        <p>
+          Not an editor. Not a UI framework. Not an application. No toolbar, no
+          save button, no opinions about what you do with the polygons. No
+          canvas abstraction layer. No rendering engine. Just the interaction.
+        </p>
+
+        <h2>Why it doesn't exist yet</h2>
+        <p>
+          Every annotation tool, every image hotspot editor, every polygon
+          selector, every ML labeling tool, every region-of-interest picker
+          rebuilds the same pen tool interaction from scratch — because the
+          existing options are either full graphics frameworks (Fabric.js,
+          Konva, Paper.js — 30-100KB+), complete applications (SVG-Edit), or
+          abandoned jQuery plugins. Nobody has extracted
+          <em>just the interaction</em> into a reusable primitive.
+        </p>
+
+        <h2>Target user</h2>
+        <p>
+          Developers building tools that need polygon or path input.
+          Desktop-first — the pen tool is a precision instrument for mouse and
+          trackpad. Bézier handle manipulation on touch screens is a
+          fundamentally poor interaction and we don't optimize for it. Apple
+          Pencil is a reasonable secondary target but not a design driver.
+        </p>
+
+        <h2>Design values</h2>
+        <ul>
+          <li>
+            <strong>Familiar.</strong> If you've used the pen tool in
+            Illustrator, Figma, or Inkscape, this works exactly the way you
+            expect. No novel interactions.
+          </li>
+          <li>
+            <strong>Pinned.</strong> The pen tool is always locked to the
+            coordinate space of the element it's mounted on. There is no way for
+            coordinates to drift, desync, or become decoupled.
+          </li>
+          <li>
+            <strong>Portable.</strong> The output is standard SVG path
+            <code>d</code> strings. Every tool on earth reads them.
+          </li>
+          <li>
+            <strong>Tiny.</strong> Zero dependencies. Works as a script tag or
+            ESM import. No build step required.
+          </li>
+        </ul>
+      </div>
+
+      <!-- ════════════════════════════════════════ -->
+      <!-- COORDINATE SYSTEM -->
+      <!-- ════════════════════════════════════════ -->
+      <div
+        class="page"
+        id="coordinates"
+        data-nav-section="Architecture"
+        data-nav-label="Coordinate system"
+      >
+        <h1>Coordinate System</h1>
+        <p class="page-subtitle">How the pen tool stays pinned to reality.</p>
+
+        <div class="callout principle">
+          <div class="callout-label">Principle</div>
+          The pen tool must be completely pinned to the coordinate space of the
+          element it is overlaid upon. If coordinates can become decoupled from
+          the source, you've instantly made a weird thing that's going to be
+          hard to manage.
+        </div>
+
+        <h2>ViewBox model</h2>
+        <p>
+          The pen tool uses SVG's <code>viewBox</code> concept to decouple
+          authored coordinates from display size. You specify the coordinate
+          space you want to work in, and the pen tool handles the mapping
+          between screen pixels and that space.
+        </p>
+
+        <h3>With explicit viewBox</h3>
+        <p>
+          If you're drawing over a 1024×768 image, you set
+          <code>viewBox: [1024, 768]</code>. All points the pen tool emits are
+          in that space. Whether the element is 200px wide on a phone or 2000px
+          wide on a monitor, a point at (512, 384) stays at (512, 384). The pen
+          tool handles the <code>clientX/clientY → viewBox</code> transform
+          internally.
+        </p>
+
+        <h3>Without explicit viewBox</h3>
+        <p>
+          If you don't provide a viewBox, the pen tool uses the element's
+          current pixel dimensions and updates via <code>ResizeObserver</code>.
+          Points are in pixel space relative to the element.
+        </p>
+
+        <h2>How the mapping works</h2>
+        <p>
+          On every pointer event, the pen tool calls
+          <code>getBoundingClientRect()</code> on the mounted element, computes
+          the element's current rendered size, and maps the pointer position
+          into viewBox space using simple ratio math. This is the same transform
+          SVG performs natively.
+        </p>
+
+        <h2>The overlay</h2>
+        <p>
+          The pen tool mounts a transparent SVG element on top of the target
+          element. This overlay is
+          <code>position: absolute; inset: 0</code> with the same viewBox as
+          the coordinate space. It renders visual feedback — the in-progress
+          path, anchors, handles, mode indicators — during interaction.
+        </p>
+        <p>
+          The overlay root captures all pointer events
+          (<code>pointer-events: auto</code>); every rendered child has
+          <code>pointer-events: none</code>. A single pointer handler at the
+          root runs hit-testing in screen space and dispatches based on what
+          was hit. This keeps event flow in one place and guarantees that
+          empty-space clicks always reach the pen tool.
+        </p>
+
+        <div class="callout">
+          <div class="callout-label">Critical implementation detail</div>
+          The overlay SVG must have zero margin, padding, and border. Any
+          mismatch between the overlay and the mounted element will cause
+          visible drift between the cursor and the drawn points. This is the
+          single most important thing to test.
+        </div>
+
+        <h2>Resize behavior</h2>
+        <p>
+          A <code>ResizeObserver</code> watches the mounted element. When it
+          resizes, the overlay SVG resizes with it. Because both share the same
+          viewBox, all visual feedback scales correctly. Emitted point data
+          never changes on resize — it's always in viewBox space.
+        </p>
+
+        <h2>Known edge cases</h2>
+        <ul>
+          <li>
+            <strong>CSS transforms on ancestors:</strong>
+            <code>getBoundingClientRect()</code> returns the transformed rect
+            and pointer events are in viewport space, so the mapping still
+            works. No special handling needed.
+          </li>
+          <li>
+            <strong>High-DPI screens:</strong>
+            <code>getBoundingClientRect()</code> returns fractional pixels.
+            Sub-pixel rounding introduces ~0.3px of drift — imperceptible for a
+            pen tool.
+          </li>
+          <li>
+            <strong>Iframes / Shadow DOM:</strong> Unusual pointer event routing
+            may break coordinate mapping. Documented as unsupported rather than
+            engineered around.
+          </li>
+        </ul>
+      </div>
+
+      <!-- ════════════════════════════════════════ -->
+      <!-- INTERACTIONS -->
+      <!-- ════════════════════════════════════════ -->
+      <div
+        class="page"
+        id="interactions"
+        data-nav-section="Architecture"
+        data-nav-label="Interactions"
+      >
+        <h1>Interaction Spec</h1>
+        <p class="page-subtitle">Every input and what it does.</p>
+
+        <div class="callout principle">
+          <div class="callout-label">Principle</div>
+          This must be so recognizable from anyone's practice in Illustrator
+          that it works precisely that way. The standard pen tool interaction,
+          complete, no surprises.
+        </div>
+
+        <h2>Hit-test priority</h2>
+        <p>
+          Pointer events resolve through this priority order — first match
+          wins. Hit thresholds are computed in screen space so the feel is
+          consistent at any zoom level or viewBox scale.
+        </p>
+
+        <h3>Drawing mode</h3>
+        <ol>
+          <li>
+            <strong>Close zone</strong> — within ~10px of the first anchor,
+            only when ≥3 anchors are placed.
+          </li>
+          <li>
+            <strong>Most-recent anchor's outgoing handle</strong> — only when
+            <code>Alt</code> is held, for the cusp gesture.
+          </li>
+          <li>
+            <strong>Existing anchor</strong> — no-op. Prevents accidentally
+            placing two anchors on top of each other.
+          </li>
+          <li><strong>Empty space</strong> — place a new anchor.</li>
+        </ol>
+
+        <h3>Editing mode</h3>
+        <ol>
+          <li>
+            <strong>Anchor</strong> — drag to move, Alt-click to toggle
+            smooth/corner.
+          </li>
+          <li><strong>Handle</strong> — drag to adjust.</li>
+          <li>
+            <strong>Segment</strong> — no-op (unless in add-point mode).
+          </li>
+          <li><strong>Empty space</strong> — no-op.</li>
+        </ol>
+
+        <h3>Add-point / remove-point modes</h3>
+        <p>
+          Add-point: segment hits only — all other targets are no-ops.
+          Remove-point: anchor hits only. Any other key (or
+          <code>Escape</code>) exits back to default editing.
+        </p>
+
+        <h2>Drawing mode</h2>
+        <p>
+          Active when no path is complete, or when the user has started a new
+          path.
+        </p>
+
+        <div class="interaction-row">
+          <div class="interaction-input">Click</div>
+          <div class="interaction-result">
+            Place an anchor point. Creates a straight line segment from the
+            previous anchor (if any).
+          </div>
+        </div>
+        <div class="interaction-row">
+          <div class="interaction-input">Click + drag</div>
+          <div class="interaction-result">
+            Place an anchor point and drag out symmetric Bézier control handles.
+            Creates a curved segment. Handles mirror each other while dragging.
+          </div>
+        </div>
+        <div class="interaction-row">
+          <div class="interaction-input">Click on first point</div>
+          <div class="interaction-result">
+            Close the path with a straight closing segment. Transitions to
+            editing mode.
+          </div>
+        </div>
+        <div class="interaction-row">
+          <div class="interaction-input">Click + drag on first point</div>
+          <div class="interaction-result">
+            Close the path and pull symmetric handles on the first anchor —
+            the closing transition becomes smooth. Overwrites any existing
+            handles on that anchor (this is intentional; it's how a smooth
+            loop point is defined).
+          </div>
+        </div>
+        <div class="interaction-row">
+          <div class="interaction-input">
+            Alt + drag on last anchor's outgoing handle
+          </div>
+          <div class="interaction-result">
+            Rotate <code>handleOut</code> of the most-recently-placed anchor
+            independently of <code>handleIn</code>. Converts that anchor to a
+            cusp so the next segment can start in a new direction. The
+            canonical Illustrator "make a corner mid-draw" gesture.
+          </div>
+        </div>
+        <div class="interaction-row">
+          <div class="interaction-input">Enter</div>
+          <div class="interaction-result">
+            Finalize the path as <strong>open</strong> — no trailing
+            <code>Z</code>. Requires ≥2 anchors. Transitions to editing mode.
+          </div>
+        </div>
+        <div class="interaction-row">
+          <div class="interaction-input">Escape</div>
+          <div class="interaction-result">
+            Cancel the current in-progress path. Removes all points.
+          </div>
+        </div>
+        <div class="interaction-row">
+          <div class="interaction-input">Backspace / Delete</div>
+          <div class="interaction-result">
+            Remove the last placed point while drawing. Repeated presses walk
+            back through the points.
+          </div>
+        </div>
+
+        <h2>Editing mode</h2>
+        <p>
+          Active after a path is closed. The user can modify the existing path.
+        </p>
+
+        <div class="interaction-row">
+          <div class="interaction-input">Drag an anchor</div>
+          <div class="interaction-result">
+            Move the anchor point. Connected segments update in real time.
+          </div>
+        </div>
+        <div class="interaction-row">
+          <div class="interaction-input">Drag a handle</div>
+          <div class="interaction-result">
+            Adjust that control handle independently. Modifies the curvature of
+            the connected segment.
+          </div>
+        </div>
+        <div class="interaction-row">
+          <div class="interaction-input">Alt + click anchor</div>
+          <div class="interaction-result">
+            Toggle smooth/corner. If the point has symmetric handles (smooth),
+            break them so they move independently (corner/cusp). If already a
+            corner, re-smooth by mirroring handles.
+          </div>
+        </div>
+
+        <h2>Add / remove point modes</h2>
+
+        <div class="interaction-row">
+          <div class="interaction-input">
+            <code>+</code> key (or <code>=</code>)
+          </div>
+          <div class="interaction-result">
+            Enter <strong>add-point mode</strong>. Cursor shows a + indicator.
+            Click on any path segment to insert a new anchor at that position on
+            the curve. The curve shape is preserved — the new point sits on the
+            existing curve with handles computed to maintain continuity.
+          </div>
+        </div>
+        <div class="interaction-row">
+          <div class="interaction-input"><code>-</code> key</div>
+          <div class="interaction-result">
+            Enter <strong>remove-point mode</strong>. Cursor shows a −
+            indicator. Click an anchor to delete it. The neighboring anchors
+            reconnect, recalculating the segment between them.
+          </div>
+        </div>
+        <div class="interaction-row">
+          <div class="interaction-input">Any other key / Escape</div>
+          <div class="interaction-result">
+            Exit add/remove mode, return to default editing mode.
+          </div>
+        </div>
+
+        <h2>Keyboard modifiers</h2>
+
+        <div class="interaction-row">
+          <div class="interaction-input">Shift + drag handle</div>
+          <div class="interaction-result">
+            <span class="tag">nice to have</span> Constrain handle angle to 45°
+            increments.
+          </div>
+        </div>
+
+        <h2>Not in v1</h2>
+        <ul>
+          <li>
+            <strong>Contextual cursor switching</strong> — Illustrator
+            auto-switches the cursor when hovering a segment vs. anchor vs.
+            empty space. Explicit +/− modes are clearer. Can be added later as a
+            refinement.
+          </li>
+          <li>
+            <strong>Pan and zoom</strong> — the consumer's problem. The pen tool
+            works at whatever zoom level the browser or host app provides.
+          </li>
+          <li>
+            <strong>Multi-path editing</strong> — v1 handles one path at a time.
+            Multiple paths can be managed by the consuming application.
+          </li>
+        </ul>
+      </div>
+
+      <!-- ════════════════════════════════════════ -->
+      <!-- DATA FORMAT -->
+      <!-- ════════════════════════════════════════ -->
+      <div
+        class="page"
+        id="data"
+        data-nav-section="Architecture"
+        data-nav-label="Data format"
+      >
+        <h1>Data Format</h1>
+        <p class="page-subtitle">What goes in, what comes out.</p>
+
+        <div class="callout principle">
+          <div class="callout-label">Principle</div>
+          The output is a standard SVG path <code>d</code> string. The most
+          universal, most portable, most human-readable vector path format there
+          is. Every tool on earth reads it.
+        </div>
+
+        <h2>Primary output: SVG path <code>d</code> string</h2>
+        <p>
+          When the user completes a path, the pen tool emits a valid SVG path
+          <code>d</code> string that can be dropped directly into a
+          <code>&lt;path d="..."&gt;</code> element.
+        </p>
+
+        <pre><code><span class="comment">// Straight-line triangle</span>
+<span class="string">"M 100 100 L 300 100 L 200 300 Z"</span>
+
+<span class="comment">// Curved shape with Bézier segments</span>
+<span class="string">"M 100 200 C 100 100 200 50 300 100 C 400 150 400 300 300 350 C 200 400 100 300 100 200 Z"</span></code></pre>
+
+        <h2>Conventions</h2>
+        <ul>
+          <li>
+            <strong>Absolute coordinates only.</strong> No relative commands.
+            Easier to read, reason about, and debug.
+          </li>
+          <li>
+            <strong>Cubic Béziers only.</strong> All curve segments use the
+            <code>C</code> command. No quadratics (<code>Q</code>), no shorthand
+            (<code>S</code>). Uniform representation keeps the internal model
+            simple — every curve type can be expressed as a cubic.
+          </li>
+          <li>
+            <strong>Straight segments use <code>L</code>.</strong> Not a
+            degenerate <code>C</code> with coincident control points. Keeps the
+            output clean and readable.
+          </li>
+          <li>
+            <strong>Closed paths end with <code>Z</code>; open paths omit it.</strong>
+            The path event payload includes a <code>closed</code> boolean so
+            the consumer doesn't have to parse the <code>d</code> string to
+            know which it got.
+          </li>
+        </ul>
+
+        <h2>Secondary output: structured points</h2>
+        <p>
+          Alongside the <code>d</code> string, the pen tool emits a structured
+          points array. This is the editable representation — useful for
+          consumers who want to manipulate paths programmatically or reload them
+          for further editing.
+        </p>
+
+        <pre><code>[
+  {
+    <span class="prop">x</span>: 100, <span class="prop">y</span>: 200,
+    <span class="prop">handleIn</span>: <span class="keyword">null</span>,
+    <span class="prop">handleOut</span>: { <span class="prop">x</span>: 100, <span class="prop">y</span>: 100 }
+  },
+  {
+    <span class="prop">x</span>: 300, <span class="prop">y</span>: 100,
+    <span class="prop">handleIn</span>: { <span class="prop">x</span>: 200, <span class="prop">y</span>: 50 },
+    <span class="prop">handleOut</span>: { <span class="prop">x</span>: 400, <span class="prop">y</span>: 150 }
+  },
+  <span class="comment">// ...</span>
+]</code></pre>
+
+        <h2>Point structure</h2>
+        <table>
+          <tr>
+            <th>Field</th>
+            <th>Type</th>
+            <th>Description</th>
+          </tr>
+          <tr>
+            <td><code>x</code>, <code>y</code></td>
+            <td>number</td>
+            <td>Anchor position in viewBox coordinates</td>
+          </tr>
+          <tr>
+            <td><code>handleIn</code></td>
+            <td>{x, y} | null</td>
+            <td>
+              Incoming control handle, absolute position. Null for straight
+              segments.
+            </td>
+          </tr>
+          <tr>
+            <td><code>handleOut</code></td>
+            <td>{x, y} | null</td>
+            <td>
+              Outgoing control handle, absolute position. Null for straight
+              segments.
+            </td>
+          </tr>
+        </table>
+
+        <p>
+          Handles are in <strong>absolute coordinates</strong>, not relative
+          offsets from the anchor. This matches how SVG <code>C</code> commands
+          work and avoids a layer of mental translation.
+        </p>
+
+        <h2>Round-tripping</h2>
+        <p>
+          The pen tool accepts a points array or a <code>d</code> string as
+          input for editing existing paths. Draw a path, get the data, save it,
+          load it back later for editing. The structured points array is the
+          preferred input format since it preserves the smooth/corner state of
+          each point — information that's lost in the <code>d</code> string
+          (where you'd have to infer it from handle symmetry).
+        </p>
+      </div>
+
+      <!-- ════════════════════════════════════════ -->
+      <!-- API -->
+      <!-- ════════════════════════════════════════ -->
+      <div
+        class="page"
+        id="api"
+        data-nav-section="Architecture"
+        data-nav-label="API"
+      >
+        <h1>API</h1>
+        <p class="page-subtitle">The entire public surface.</p>
+
+        <div class="callout principle">
+          <div class="callout-label">Principle</div>
+          The question of "how do I use this" should be answered by looking at
+          it for ten seconds.
+        </div>
+
+        <h2>Constructor</h2>
+        <pre><code><span class="keyword">const</span> pen = <span class="keyword">new</span> PenTool(element, {
+  <span class="prop">viewBox</span>: [1024, 768]  <span class="comment">// optional: authored coordinate space</span>
+})</code></pre>
+
+        <table>
+          <tr>
+            <th>Parameter</th>
+            <th>Type</th>
+            <th>Description</th>
+          </tr>
+          <tr>
+            <td><code>element</code></td>
+            <td>HTMLElement</td>
+            <td>
+              The element to mount the pen tool on. Must have
+              <code>position: relative</code> or <code>absolute</code> (the pen
+              tool will warn if it doesn't).
+            </td>
+          </tr>
+          <tr>
+            <td><code>viewBox</code></td>
+            <td>[w, h]</td>
+            <td>
+              Optional. The coordinate space for emitted points. If omitted,
+              uses the element's pixel dimensions (updated on resize).
+            </td>
+          </tr>
+        </table>
+
+        <h2>Events</h2>
+        <pre><code>pen.<span class="prop">on</span>(<span class="string">'path'</span>, (path) => {
+  path.<span class="prop">d</span>        <span class="comment">// "M 100 200 C 150 100 ... Z"</span>
+  path.<span class="prop">points</span>   <span class="comment">// [{x, y, handleIn, handleOut}, ...]</span>
+  path.<span class="prop">closed</span>   <span class="comment">// true | false (open paths omit trailing Z)</span>
+})
+
+pen.<span class="prop">on</span>(<span class="string">'update'</span>, (path) => {
+  <span class="comment">// Fires on every change during drawing/editing</span>
+  <span class="comment">// Same shape as 'path' event</span>
+  <span class="comment">// Use for live preview in your app</span>
+})
+
+pen.<span class="prop">on</span>(<span class="string">'cancel'</span>, () => {
+  <span class="comment">// User pressed Escape, path discarded</span>
+})</code></pre>
+
+        <h2>Methods</h2>
+        <table>
+          <tr>
+            <th>Method</th>
+            <th>Description</th>
+          </tr>
+          <tr>
+            <td><code>pen.load(points)</code></td>
+            <td>
+              Load an existing path for editing. Accepts a points array or a
+              <code>d</code> string.
+            </td>
+          </tr>
+          <tr>
+            <td><code>pen.clear()</code></td>
+            <td>Remove the current path and reset to drawing mode.</td>
+          </tr>
+          <tr>
+            <td><code>pen.destroy()</code></td>
+            <td>
+              Remove the overlay, detach all event listeners, clean up. The pen
+              tool is done.
+            </td>
+          </tr>
+          <tr>
+            <td><code>pen.toSVGPath()</code></td>
+            <td>
+              Return the current path as an SVG
+              <code>&lt;path&gt;</code> element string, ready to drop into
+              markup.
+            </td>
+          </tr>
+        </table>
+
+        <h2>Usage: script tag</h2>
+        <pre><code><span class="keyword">&lt;script</span> <span class="prop">src</span>=<span class="string">"pentool.min.js"</span><span class="keyword">&gt;&lt;/script&gt;</span>
+<span class="keyword">&lt;script&gt;</span>
+  <span class="keyword">const</span> pen = <span class="keyword">new</span> PenTool(
+    document.getElementById(<span class="string">'my-image-container'</span>),
+    { <span class="prop">viewBox</span>: [1024, 768] }
+  )
+  pen.on(<span class="string">'path'</span>, (path) => console.log(path.d))
+<span class="keyword">&lt;/script&gt;</span></code></pre>
+
+        <h2>Usage: ESM</h2>
+        <pre><code><span class="keyword">import</span> { PenTool } <span class="keyword">from</span> <span class="string">'pentool'</span>
+
+<span class="keyword">const</span> pen = <span class="keyword">new</span> PenTool(el, { <span class="prop">viewBox</span>: [1024, 768] })
+pen.on(<span class="string">'path'</span>, (path) => {
+  <span class="comment">// path.d is your SVG path string</span>
+  <span class="comment">// path.points is the structured data</span>
+})</code></pre>
+      </div>
+
+      <!-- ════════════════════════════════════════ -->
+      <!-- VISUAL FEEDBACK -->
+      <!-- ════════════════════════════════════════ -->
+      <div
+        class="page"
+        id="visuals"
+        data-nav-section="Architecture"
+        data-nav-label="Visual feedback"
+      >
+        <h1>Visual Feedback</h1>
+        <p class="page-subtitle">What the user sees while drawing.</p>
+
+        <h2>During drawing</h2>
+        <ul>
+          <li>
+            <strong>Placed anchors:</strong> Small filled circles at each anchor
+            point.
+          </li>
+          <li>
+            <strong>In-progress segment:</strong> A line or curve from the last
+            anchor to the current cursor position, updating in real time.
+          </li>
+          <li>
+            <strong>Control handles:</strong> When a point has handles, thin
+            lines extend from the anchor to small unfilled circles at each
+            handle position.
+          </li>
+          <li>
+            <strong>Close indicator:</strong> When the cursor is near the first
+            point, a visual cue (circle highlight) indicates that clicking will
+            close the path.
+          </li>
+        </ul>
+
+        <h2>During editing</h2>
+        <ul>
+          <li><strong>All anchors visible</strong> as filled circles.</li>
+          <li>
+            <strong>All handles visible</strong> as unfilled circles with thin
+            connecting lines.
+          </li>
+          <li>
+            <strong>Hovered anchor or handle:</strong> Slightly larger /
+            highlighted.
+          </li>
+          <li>
+            <strong>Active mode indicator:</strong> In add-point mode, cursor
+            shows +. In remove-point mode, cursor shows −.
+          </li>
+        </ul>
+
+        <h2>Styling</h2>
+        <p>
+          Default visual styling should be clean and unobtrusive — thin lines,
+          small dots, muted colors that work on both light and dark backgrounds.
+          The pen tool should provide CSS custom properties or a simple options
+          object for consumers who want to restyle:
+        </p>
+
+        <pre><code><span class="comment">/* Consumer can override these */</span>
+.<span class="prop">pentool-overlay</span> {
+  <span class="prop">--pt-anchor-size</span>: 6px;
+  <span class="prop">--pt-anchor-fill</span>: white;
+  <span class="prop">--pt-anchor-stroke</span>: #333;
+  <span class="prop">--pt-handle-size</span>: 5px;
+  <span class="prop">--pt-handle-fill</span>: transparent;
+  <span class="prop">--pt-handle-stroke</span>: #666;
+  <span class="prop">--pt-line-stroke</span>: #999;
+  <span class="prop">--pt-line-width</span>: 1px;
+  <span class="prop">--pt-path-stroke</span>: #fff;
+  <span class="prop">--pt-path-width</span>: 1.5px;
+}</code></pre>
+
+        <div class="callout">
+          <div class="callout-label">Note</div>
+          The visual feedback layer is purely for the drawing interaction. It
+          does not represent the final output. The consumer renders the final
+          result however they want, using the emitted path data.
+        </div>
+      </div>
+
+      <!-- ════════════════════════════════════════ -->
+      <!-- FIRST APP -->
+      <!-- ════════════════════════════════════════ -->
+      <div
+        class="page"
+        id="hotspot-editor"
+        data-nav-section="First App"
+        data-nav-label="Hotspot editor"
+      >
+        <h1>Hotspot Editor</h1>
+        <p class="page-subtitle">The first consumer of PenTool.js.</p>
+
+        <p>
+          A free, standalone web tool for creating interactive image hotspots.
+          Load an image, draw regions with the pen tool, name them, export a
+          self-contained interactive SVG/HTML file.
+        </p>
+
+        <h2>Workflow</h2>
+        <ol>
+          <li>
+            <strong>Load image.</strong> Drag-and-drop or file picker. Image
+            displays in the editor workspace. The pen tool mounts over it with
+            viewBox set to the image's native dimensions.
+          </li>
+          <li>
+            <strong>Draw regions.</strong> Use the pen tool to trace hotspot
+            boundaries. Close each path to define a region.
+          </li>
+          <li>
+            <strong>Name regions.</strong> Click a completed region to select
+            it. Assign a label and optionally a URL or action identifier.
+          </li>
+          <li>
+            <strong>Draw more regions.</strong> Repeat for additional hotspots.
+          </li>
+          <li>
+            <strong>Export.</strong> Generate a single self-contained HTML file
+            with the image (base64-embedded) in an SVG, all hotspot paths as
+            <code>&lt;polygon&gt;</code> or <code>&lt;path&gt;</code> elements
+            with <code>data-name</code> and <code>data-href</code> attributes,
+            and a minimal inline <code>&lt;style&gt;</code> +
+            <code>&lt;script&gt;</code> block for hover/click behavior.
+          </li>
+        </ol>
+
+        <h2>Export output</h2>
+        <p>
+          The exported file is exactly what we built by hand in the prototype: a
+          single HTML file with an SVG containing the embedded image and the
+          hotspot paths. Hover shows the path outline, click triggers navigation
+          or a callback. Zero dependencies. Works anywhere.
+        </p>
+
+        <h2>Not in v1</h2>
+        <ul>
+          <li>Undo/redo</li>
+          <li>Import from Illustrator SVG</li>
+          <li>Multiple images / linked scenes</li>
+          <li>Custom highlight styles (fixed to white outline for now)</li>
+        </ul>
+
+        <h2>Where it lives</h2>
+        <p>
+          A page on lunchfirm.com as a free tool. The showcase for PenTool.js —
+          demonstrates the library's value while being genuinely useful on its
+          own.
+        </p>
+      </div>
+
+      <!-- ════════════════════════════════════════ -->
+      <!-- PROJECT STRUCTURE -->
+      <!-- ════════════════════════════════════════ -->
+      <div
+        class="page"
+        id="structure"
+        data-nav-section="Implementation"
+        data-nav-label="Project structure"
+      >
+        <h1>Project Structure</h1>
+        <p class="page-subtitle">How the code is organized.</p>
+
+        <h2>Repository layout</h2>
+        <div class="file-tree">
+          <span class="dir">pentool/</span>
+          ├── <span class="file">src/</span> │ ├──
+          <span class="file">PenTool.js</span>
+          <span class="dim"
+            >── public class, event system, mode state, pointer dispatch,
+            coordinate mapping</span
+          >
+          │ ├── <span class="file">PathModel.js</span>
+          <span class="dim"
+            >── points, d-string, insertion/deletion, bezier math</span
+          >
+          │ ├── <span class="file">Overlay.js</span>
+          <span class="dim"
+            >── SVG overlay, render anchors/handles/segments/cursors</span
+          >
+          │ └── <span class="file">HitTest.js</span>
+          <span class="dim"
+            >── anchor/handle/segment proximity, close zone</span
+          >
+          ├── <span class="file">dist/</span> │ ├──
+          <span class="file">pentool.min.js</span>
+          <span class="dim">── UMD bundle</span> │ └──
+          <span class="file">pentool.esm.js</span>
+          <span class="dim">── ES module</span> ├──
+          <span class="file">examples/</span> │ ├──
+          <span class="file">basic.html</span>
+          <span class="dim">── minimal working example</span> │ └──
+          <span class="file">hotspot.html</span>
+          <span class="dim">── hotspot editor demo</span> ├──
+          <span class="file">test/</span> ├──
+          <span class="file">package.json</span> ├──
+          <span class="file">README.md</span> └──
+          <span class="file">LICENSE</span> <span class="dim">── MIT</span>
+        </div>
+
+        <h2>Module responsibilities</h2>
+
+        <h3>PenTool.js</h3>
+        <p>
+          The public-facing class. Owns the event system (<code>on</code>,
+          <code>off</code>, <code>emit</code>), manages mode state (drawing,
+          editing, add-point, remove-point), owns the
+          <code>getBoundingClientRect → viewBox</code> transform and its
+          <code>ResizeObserver</code>, runs the single pointer handler, and
+          coordinates between the other modules.
+        </p>
+
+        <h3>PathModel.js</h3>
+        <p>
+          Pure data. Stores the array of points, generates the SVG
+          <code>d</code> string, handles point insertion and deletion, and
+          contains the bezier math (de Casteljau subdivision, nearest point on
+          curve) needed for add-point hit-testing and on-curve insertion. No
+          DOM, no events. Testable in isolation.
+        </p>
+
+        <h3>Overlay.js</h3>
+        <p>
+          Creates and manages the SVG overlay element. Renders anchors,
+          handles, in-progress paths, close-hint indicators, mode cursors.
+          Reads CSS custom properties for styling. All children are decorative
+          (<code>pointer-events: none</code>) — only the overlay root catches
+          events.
+        </p>
+
+        <h3>HitTest.js</h3>
+        <p>
+          Pure functions for proximity checks: anchor under cursor, handle
+          under cursor, segment under cursor, close zone for the first anchor.
+          All thresholds are screen-space so hit targets feel consistent
+          regardless of viewBox scale.
+        </p>
+      </div>
+
+      <!-- ════════════════════════════════════════ -->
+      <!-- BUILD PLAN -->
+      <!-- ════════════════════════════════════════ -->
+      <div
+        class="page"
+        id="build-plan"
+        data-nav-section="Implementation"
+        data-nav-label="Build plan"
+      >
+        <h1>Build Plan</h1>
+        <p class="page-subtitle">Order of operations.</p>
+
+        <h2>Phase 1: Core drawing</h2>
+        <p><span class="tag">Foundation</span></p>
+        <ul>
+          <li>
+            CoordinateMap — mount on element, viewBox config, screen↔viewBox
+            transform, ResizeObserver
+          </li>
+          <li>
+            PathModel — point storage, d-string generation for straight lines
+            and cubic Béziers
+          </li>
+          <li>Overlay — SVG overlay, render anchors and in-progress path</li>
+          <li>
+            PenTool — click to place anchors (straight lines), click-drag for
+            Bézier handles, close path, emit <code>path</code> and
+            <code>update</code> events
+          </li>
+          <li>Escape to cancel, Backspace to remove last point</li>
+        </ul>
+        <p>
+          <strong>Milestone:</strong> can draw closed paths with straight and
+          curved segments, get valid SVG <code>d</code> strings out.
+        </p>
+
+        <h2>Phase 2: Editing</h2>
+        <p><span class="tag">Completeness</span></p>
+        <ul>
+          <li>Select and drag anchors</li>
+          <li>Select and drag individual handles</li>
+          <li>Alt-click to toggle smooth/corner</li>
+          <li>Plus key → add-point mode with hit-testing on segments</li>
+          <li>Minus key → remove-point mode</li>
+          <li>De Casteljau subdivision for point insertion on curves</li>
+        </ul>
+        <p>
+          <strong>Milestone:</strong> complete pen tool interaction. Can draw,
+          edit, refine paths.
+        </p>
+
+        <h2>Phase 3: Polish</h2>
+        <p><span class="tag">Quality</span></p>
+        <ul>
+          <li>CSS custom properties for visual styling</li>
+          <li><code>load()</code> method for round-tripping paths</li>
+          <li><code>toSVGPath()</code> helper</li>
+          <li>Cursor indicators for modes</li>
+          <li>Close-path proximity indicator</li>
+          <li>Hit target sizing that feels right</li>
+          <li>Edge case testing: resize, scroll, high-DPI</li>
+        </ul>
+        <p>
+          <strong>Milestone:</strong> feels good. Ready for the hotspot editor
+          to consume.
+        </p>
+
+        <h2>Phase 4: Hotspot editor</h2>
+        <p><span class="tag">First app</span></p>
+        <ul>
+          <li>Image loading (drag-drop, file picker)</li>
+          <li>Multiple named regions via PenTool</li>
+          <li>Region list sidebar with labels + optional URLs</li>
+          <li>Export to self-contained HTML/SVG file</li>
+          <li>Deploy to lunchfirm.com</li>
+        </ul>
+        <p>
+          <strong>Milestone:</strong> end-to-end working product. Draw hotspots
+          on an image, export, use.
+        </p>
+      </div>
+
+      <!-- ════════════════════════════════════════ -->
+      <!-- OPEN QUESTIONS -->
+      <!-- ════════════════════════════════════════ -->
+      <div
+        class="page"
+        id="open-questions"
+        data-nav-section="Implementation"
+        data-nav-label="Open questions"
+      >
+        <h1>Open Questions</h1>
+        <p class="page-subtitle">Things to decide during implementation.</p>
+
+        <h3>Multi-path support in the library itself</h3>
+        <p>
+          v1 spec says one path at a time, with the consuming app managing
+          multiple paths. But the hotspot editor immediately needs multiple
+          regions. Should the pen tool itself support a
+          <code>paths</code> array, or does the hotspot editor manage pen tool
+          instances (create, store result, clear, repeat)? Leaning toward the
+          latter — simpler library, consumer decides how to manage multiple
+          shapes.
+        </p>
+
+        <h3>Undo/redo</h3>
+        <p>
+          Not in v1 scope, but the hotspot editor will want it eventually.
+          Should the PathModel be designed with undo-friendly state (immutable
+          snapshots, command pattern)? Probably worth a lightweight nod toward
+          this in the data model design even if the UI isn't there yet.
+        </p>
+
+        <h3>Package name</h3>
+        <p>
+          Is <code>pentool</code> available on npm? Candidates:
+          <code>pentool</code>, <code>pen-tool</code>, <code>svg-pentool</code>,
+          <code>@lunch/pentool</code>.
+        </p>
+
+        <h3>License</h3>
+        <p>MIT. No question here, just confirming.</p>
+      </div>
+    </main>
+
+    <script>
+      // ── Build nav from page data attributes ──
+      const nav = document.getElementById("nav");
+      const pages = document.querySelectorAll(".page");
+      let currentSection = "";
+
+      pages.forEach((page) => {
+        const section = page.dataset.navSection;
+        const label = page.dataset.navLabel;
+        const id = page.id;
+
+        if (section !== currentSection) {
+          const sectionEl = document.createElement("div");
+          sectionEl.className = "nav-section-label";
+          sectionEl.textContent = section;
+          nav.appendChild(sectionEl);
+          currentSection = section;
+        }
+
+        const link = document.createElement("a");
+        link.className = "nav-link";
+        link.textContent = label;
+        link.dataset.target = id;
+        link.addEventListener("click", () => showPage(id));
+        nav.appendChild(link);
+      });
+
+      function showPage(id) {
+        pages.forEach((p) => p.classList.remove("active"));
+        document
+          .querySelectorAll(".nav-link")
+          .forEach((l) => l.classList.remove("active"));
+
+        const page = document.getElementById(id);
+        if (page) page.classList.add("active");
+
+        const link = document.querySelector(`.nav-link[data-target="${id}"]`);
+        if (link) link.classList.add("active");
+
+        window.scrollTo(0, 0);
+        history.replaceState(null, "", "#" + id);
+      }
+
+      // ── Handle hash navigation ──
+      function handleHash() {
+        const hash = location.hash.slice(1);
+        if (hash && document.getElementById(hash)) {
+          showPage(hash);
+        } else {
+          showPage("overview");
+        }
+      }
+
+      window.addEventListener("hashchange", handleHash);
+      handleHash();
+    </script>
+  </body>
+</html>
