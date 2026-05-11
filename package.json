@@ -1,19 +1,61 @@
 {
-  "name": "pentool",
-  "version": "0.0.1",
-  "description": "A zero-dependency, embeddable SVG pen tool for the web.",
-  "type": "module",
-  "main": "src/PenTool.js",
-  "exports": {
-    ".": "./src/PenTool.js"
+  "name": "@lunchfirm/pentool",
+  "version": "0.1.0",
+  "publishConfig": {
+    "access": "public"
   },
+  "description": "A zero-dependency, embeddable SVG pen tool for the web. Mount on any element, get standard SVG path data out.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/pentool.d.ts",
+      "import": "./dist/pentool.esm.js",
+      "require": "./dist/pentool.cjs",
+      "default": "./dist/pentool.esm.js"
+    }
+  },
+  "main": "./dist/pentool.cjs",
+  "module": "./dist/pentool.esm.js",
+  "types": "./src/pentool.d.ts",
+  "unpkg": "./dist/pentool.min.js",
+  "jsdelivr": "./dist/pentool.min.js",
   "files": [
     "src",
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
-  "keywords": ["svg", "pen-tool", "bezier", "path", "polygon", "vector"],
+  "keywords": [
+    "svg",
+    "pen-tool",
+    "bezier",
+    "path",
+    "polygon",
+    "vector",
+    "drawing",
+    "annotation",
+    "hotspot"
+  ],
+  "homepage": "https://github.com/shieldyguy/pentool#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shieldyguy/pentool.git"
+  },
+  "bugs": {
+    "url": "https://github.com/shieldyguy/pentool/issues"
+  },
+  "author": "Chris McDowell",
   "license": "MIT",
+  "sideEffects": false,
   "scripts": {
+    "build": "npm run build:esm && npm run build:cjs && npm run build:iife",
+    "build:esm": "esbuild src/PenTool.js --bundle --format=esm --target=es2020 --outfile=dist/pentool.esm.js",
+    "build:cjs": "esbuild src/PenTool.js --bundle --format=cjs --target=es2020 --outfile=dist/pentool.cjs",
+    "build:iife": "esbuild src/iife.js --bundle --format=iife --target=es2020 --minify --outfile=dist/pentool.min.js",
+    "prepublishOnly": "npm run build",
     "example": "python3 -m http.server 8080"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
   }
 }
