@@ -61,6 +61,113 @@ export class PathModel {
     return true;
   }
 
+  removeAt(index) {
+    if (index < 0 || index >= this.points.length) return false;
+    this.points.splice(index, 1);
+    if (this.points.length < 2) this.closed = false;
+    return true;
+  }
+
+  splitSegmentAt(segmentIndex, t) {
+    const N = this.points.length;
+    const from = this.points[segmentIndex];
+    const to = this.points[(segmentIndex + 1) % N];
+
+    const wasStraight = !from.handleOut && !to.handleIn;
+    const P0 = { x: from.x, y: from.y };
+    const P1 = from.handleOut ? { ...from.handleOut } : { x: from.x, y: from.y };
+    const P2 = to.handleIn ? { ...to.handleIn } : { x: to.x, y: to.y };
+    const P3 = { x: to.x, y: to.y };
+
+    const Q0 = lerp(P0, P1, t);
+    const Q1 = lerp(P1, P2, t);
+    const Q2 = lerp(P2, P3, t);
+    const R0 = lerp(Q0, Q1, t);
+    const R1 = lerp(Q1, Q2, t);
+    const S = lerp(R0, R1, t);
+
+    const newPoint = {
+      x: S.x,
+      y: S.y,
+      handleIn: wasStraight ? null : { x: R0.x, y: R0.y },
+      handleOut: wasStraight ? null : { x: R1.x, y: R1.y },
+    };
+
+    if (!wasStraight) {
+      from.handleOut = { x: Q0.x, y: Q0.y };
+      to.handleIn = { x: Q2.x, y: Q2.y };
+    }
+
+    this.points.splice(segmentIndex + 1, 0, newPoint);
+    return segmentIndex + 1;
+  }
+
+  isSmoothAt(index) {
+    const a = this.points[index];
+    if (!a || !a.handleIn || !a.handleOut) return false;
+    const mx = 2 * a.x - a.handleIn.x;
+    const my = 2 * a.y - a.handleIn.y;
+    return Math.abs(mx - a.handleOut.x) < 0.5 && Math.abs(my - a.handleOut.y) < 0.5;
+  }
+
+  toggleSmoothAt(index) {
+    const a = this.points[index];
+    if (!a) return null;
+
+    if (this.isSmoothAt(index)) {
+      a.handleIn = null;
+      a.handleOut = null;
+      return "corner";
+    }
+
+    const N = this.points.length;
+    const prev = this.closed
+      ? this.points[(index - 1 + N) % N]
+      : index > 0
+        ? this.points[index - 1]
+        : null;
+    const next = this.closed
+      ? this.points[(index + 1) % N]
+      : index < N - 1
+        ? this.points[index + 1]
+        : null;
+
+    let dx, dy;
+    if (prev && next) {
+      dx = next.x - prev.x;
+      dy = next.y - prev.y;
+    } else if (next) {
+      dx = next.x - a.x;
+      dy = next.y - a.y;
+    } else if (prev) {
+      dx = a.x - prev.x;
+      dy = a.y - prev.y;
+    } else {
+      return "corner";
+    }
+
+    const len = Math.hypot(dx, dy);
+    if (len === 0) return "corner";
+
+    let avg = 0;
+    let count = 0;
+    if (prev) {
+      avg += Math.hypot(a.x - prev.x, a.y - prev.y);
+      count++;
+    }
+    if (next) {
+      avg += Math.hypot(next.x - a.x, next.y - a.y);
+      count++;
+    }
+    const handleLen = (count > 0 ? avg / count : len) / 3;
+
+    const ux = (dx / len) * handleLen;
+    const uy = (dy / len) * handleLen;
+    a.handleIn = { x: a.x - ux, y: a.y - uy };
+    a.handleOut = { x: a.x + ux, y: a.y + uy };
+    return "smooth";
+  }
+
   clear() {
     this.points = [];
     this.closed = false;
@@ -99,6 +206,10 @@ export class PathModel {
 
     return parts.join(" ");
   }
+}
+
+function lerp(a, b, t) {
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
 }
 
 function segment(from, to) {

@@ -38,6 +38,10 @@ export class Overlay {
     this.anchorsG.style.pointerEvents = "none";
     svg.appendChild(this.anchorsG);
 
+    this.modeMarker = elt("g");
+    this.modeMarker.style.pointerEvents = "none";
+    svg.appendChild(this.modeMarker);
+
     this.closeHint = elt("circle", {
       fill: "none",
       stroke: "#ffffff",
@@ -57,7 +61,7 @@ export class Overlay {
     this.svg.setAttribute("viewBox", `0 0 ${viewBox[0]} ${viewBox[1]}`);
   }
 
-  render({ model, previewTo, closeHinted, scale }) {
+  render({ model, previewTo, closeHinted, scale, mode, cursor }) {
     const anchorR = 4 / scale;
     const handleR = 3 / scale;
 
@@ -102,6 +106,43 @@ export class Overlay {
     } else {
       this.closeHint.style.display = "none";
     }
+
+    clear(this.modeMarker);
+    if (cursor && (mode === "add-point" || mode === "remove-point")) {
+      const offset = 12 / scale;
+      const r = 7 / scale;
+      const cx = cursor.x + offset;
+      const cy = cursor.y - offset;
+      this.modeMarker.appendChild(
+        elt("circle", {
+          cx,
+          cy,
+          r,
+          fill: "#0c0c0c",
+          stroke: "#fff",
+          "stroke-width": "1",
+          "vector-effect": "non-scaling-stroke",
+        }),
+      );
+      const symbol = mode === "add-point" ? "+" : "−";
+      const text = elt("text", {
+        x: cx,
+        y: cy,
+        "text-anchor": "middle",
+        "dominant-baseline": "central",
+        fill: "#fff",
+        "font-family":
+          "ui-monospace, JetBrains Mono, Menlo, monospace",
+        "font-size": 11 / scale,
+        "font-weight": "700",
+      });
+      text.textContent = symbol;
+      this.modeMarker.appendChild(text);
+    }
+  }
+
+  setCursor(value) {
+    this.svg.style.cursor = value;
   }
 
   destroy() {

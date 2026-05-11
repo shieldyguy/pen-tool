@@ -4,8 +4,20 @@ import * as Hit from "./HitTest.js";
 
 const ANCHOR_HIT_PX = 8;
 const HANDLE_HIT_PX = 7;
+const SEGMENT_HIT_PX = 8;
 const CLOSE_ZONE_PX = 10;
 const DRAG_THRESHOLD_PX = 6;
+
+const MODE_PASSTHROUGH_KEYS = new Set([
+  "Shift",
+  "Control",
+  "Alt",
+  "Meta",
+  "+",
+  "=",
+  "-",
+  "_",
+]);
 
 export class PenTool {
   constructor(element, options = {}) {
@@ -123,10 +135,52 @@ export class PenTool {
     const handleThreshold = HANDLE_HIT_PX / scale;
     const closeThreshold = CLOSE_ZONE_PX / scale;
 
-    if (this.mode === "editing") {
-      // 1. Anchor → drag anchor (handles move with it)
+    if (this.mode === "add-point") {
+      const hit = Hit.findNearestSegment(
+        p,
+        this.model,
+        SEGMENT_HIT_PX / scale,
+      );
+      if (hit) {
+        this.model.splitSegmentAt(hit.segmentIndex, hit.t);
+        this._render();
+        this._emit("path", this.model.snapshot());
+      }
+      return;
+    }
+
+    if (this.mode === "remove-point") {
       const aIdx = Hit.nearAnchor(p, this.model.points, anchorThreshold);
       if (aIdx >= 0) {
+        this.model.removeAt(aIdx);
+        this._render();
+        this._emit("path", this.model.snapshot());
+      }
+      return;
+    }
+
+    if (this.mode === "editing") {
+      const aIdx = Hit.nearAnchor(p, this.model.points, anchorThreshold);
+      const hHit = Hit.nearHandle(p, this.model.points, handleThreshold);
+
+      let pickAnchor = aIdx >= 0;
+      if (aIdx >= 0 && hHit) {
+        const aDist = Hit.dist(p, this.model.points[aIdx]);
+        const hPoint =
+          hHit.side === "in"
+            ? this.model.points[hHit.anchorIndex].handleIn
+            : this.model.points[hHit.anchorIndex].handleOut;
+        const hDist = Hit.dist(p, hPoint);
+        pickAnchor = aDist <= hDist;
+      }
+
+      if (pickAnchor) {
+        if (e.altKey) {
+          this.model.toggleSmoothAt(aIdx);
+          this._render();
+          this._emit("path", this.model.snapshot());
+          return;
+        }
         const a = this.model.points[aIdx];
         this.dragState = {
           kind: "edit-anchor",
@@ -144,15 +198,13 @@ export class PenTool {
         return;
       }
 
-      // 2. Handle → drag handle (mirrors on smooth points unless Alt held)
-      const hit = Hit.nearHandle(p, this.model.points, handleThreshold);
-      if (hit) {
-        const a = this.model.points[hit.anchorIndex];
+      if (hHit) {
+        const a = this.model.points[hHit.anchorIndex];
         this.dragState = {
           kind: "edit-handle",
           pointerId: e.pointerId,
-          anchorIndex: hit.anchorIndex,
-          side: hit.side,
+          anchorIndex: hHit.anchorIndex,
+          side: hHit.side,
           wasSmooth: Hit.isSmoothPoint(a),
           start: p,
           moved: false,
@@ -285,9 +337,8 @@ export class PenTool {
 
     if (s.kind === "closing") {
       this.model.close();
-      this.mode = "editing";
       this.closeHinted = false;
-      this._render();
+      this._setMode("editing");
       this._emit("path", this.model.snapshot());
       return;
     }
@@ -301,12 +352,15 @@ export class PenTool {
 
   _onKeyDown(e) {
     if (e.key === "Escape") {
+      if (this.mode === "add-point" || this.mode === "remove-point") {
+        this._setMode("editing");
+        return;
+      }
       if (!this.model.isEmpty && !this.model.closed) {
         this.model.clear();
-        this.mode = "drawing";
+        this._setMode("drawing");
         this.dragState = null;
         this.closeHinted = false;
-        this._render();
         this._emit("cancel");
       }
       return;
@@ -332,12 +386,45 @@ export class PenTool {
         !this.model.closed &&
         this.model.length >= 2
       ) {
-        this.mode = "editing";
+        this._setMode("editing");
         this.closeHinted = false;
-        this._render();
         this._emit("path", this.model.snapshot());
       }
+      return;
     }
+
+    if (e.key === "+" || e.key === "=") {
+      if (this.mode === "editing" || this.mode === "remove-point") {
+        this._setMode("add-point");
+      }
+      return;
+    }
+
+    if (e.key === "-" || e.key === "_") {
+      if (this.mode === "editing" || this.mode === "add-point") {
+        this._setMode("remove-point");
+      }
+      return;
+    }
+
+    if (
+      (this.mode === "add-point" || this.mode === "remove-point") &&
+      !MODE_PASSTHROUGH_KEYS.has(e.key)
+    ) {
+      this._setMode("editing");
+    }
+  }
+
+  _setMode(mode) {
+    this.mode = mode;
+    const cursor =
+      mode === "drawing"
+        ? "crosshair"
+        : mode === "add-point" || mode === "remove-point"
+          ? "crosshair"
+          : "default";
+    this.overlay.setCursor(cursor);
+    this._render();
   }
 
   _render() {
@@ -355,6 +442,8 @@ export class PenTool {
       previewTo,
       closeHinted: this.closeHinted,
       scale: this._scale(),
+      mode: this.mode,
+      cursor: this.cursor,
     });
   }
 }
