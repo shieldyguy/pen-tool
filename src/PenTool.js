@@ -418,6 +418,18 @@ export class PenTool {
           return { kind: "handle", index: this.model.length - 1, side: "out" };
         }
       }
+
+      // Hover existing anchors during drawing — signals "I see this point."
+      // Skip the first anchor when it's in close-zone (the close-hint ring
+      // already conveys that state, no need to double-up).
+      const aIdx = Hit.nearAnchor(p, this.model.points, anchorThreshold);
+      const inCloseZone =
+        aIdx === 0 &&
+        this.model.length >= 3 &&
+        Hit.dist(p, this.model.first) <= CLOSE_ZONE_PX / scale;
+      if (aIdx >= 0 && !inCloseZone) {
+        return { kind: "anchor", index: aIdx };
+      }
     }
 
     return null;
